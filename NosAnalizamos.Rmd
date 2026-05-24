@@ -1,0 +1,314 @@
+---
+title: "NosAnalizamos"
+author: "Lorena Cortijo"
+date: "2026-05-23"
+output: html_document
+---
+##2
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+if (!require("pacman")) install.packages("pacman")
+pacman::p_load(tidyverse, GGally, knitr, lubridate)
+```
+
+##3
+```{r}
+
+datosbrutos <- read_tsv("data/NosAutoanalizamos2026 - NosAutoanalizamos (1).tsv", skip = 28)
+
+datos <- datosbrutos %>% 
+  filter (!is.na(Id))
+
+head(datos, 10)
+
+```
+
+##4
+```{r}
+
+datos <- datos %>% 
+  filter(Id != "martsobm")
+
+head(datos, 10)
+
+```
+
+##5
+```{r}
+
+datos <- datos %>%
+  
+  mutate(
+    ALG = str_replace(ALG, ",", "."),
+    ANM = str_replace(ANM, ",", "."),
+    FP  = str_replace(FP, ",", "."),
+    DCS = str_replace(DCS, ",", "."),
+    MD  = str_replace(MD, ",", "."),
+    
+    ALG = ifelse(ALG == "NC", "3", ALG),
+    ANM = ifelse(ANM == "NC", "3", ANM),
+    FP  = ifelse(FP == "NC", "3", FP),
+    DCS = ifelse(DCS == "NC", "3", DCS),
+    MD  = ifelse(MD == "NC", "3", MD),
+    
+    ALG = as.numeric(ALG),
+    ANM = as.numeric(ANM),
+    FP  = as.numeric(FP),
+    DCS = as.numeric(DCS),
+    MD  = as.numeric(MD)
+  )
+
+```
+
+##6
+```{r}
+
+tabla_resumen <- datos %>%
+  
+  pivot_longer(cols = c(ALG, ANM, FP, DCS, MD), names_to = "Asignatura", values_to = "Nota") %>%
+  
+  group_by(Asignatura) %>%
+  
+  summarise(
+    Minimo        = min(Nota, na.rm = TRUE),
+    Percentil25   = quantile(Nota, 0.25, na.rm = TRUE),
+    Mediana       = median(Nota, na.rm = TRUE),
+    Media         = mean(Nota, na.rm = TRUE),
+    Desv_Tipica   = sd(Nota, na.rm = TRUE),
+    Percentil75   = quantile(Nota, 0.75, na.rm = TRUE),
+    Maximo        = max(Nota, na.rm = TRUE)
+  ) %>%
+  
+  mutate(across(where(is.numeric), ~ round(., 2)))
+
+tabla_resumen
+
+
+```
+
+##7
+```{r}
+
+datos %>% 
+  select(ALG, ANM, FP, DCS, MD) %>% 
+  ggpairs(title = "Matriz de Relaciones de Calificaciones")
+
+```
+
+##8
+```{r}
+
+notas_num <- datos %>% 
+  select(ALG, ANM, FP, DCS, MD)
+
+cov_pearson <- cov(notas_num, method = "pearson", use = "complete.obs")
+round(cov_pearson, 2)
+
+cov_spearman <- cov(notas_num, method = "spearman", use = "complete.obs")
+round(cov_spearman, 2)
+
+cor_pearson <- cor(notas_num, method = "pearson", use = "complete.obs")
+round(cor_pearson, 2)
+
+cor_spearman <- cor(notas_num, method = "spearman", use = "complete.obs")
+round(cor_spearman, 2)
+
+```
+
+##9
+```{r}
+
+datos_long <- datos %>% 
+  pivot_longer(cols = c(ALG, ANM, FP, DCS, MD), names_to = "Asignatura", values_to = "Nota")
+
+ggplot(datos_long, aes(x = Asignatura, y = Nota)) +
+  geom_boxplot(fill = "lightblue", color = "darkblue") +
+  labs(
+    title = "Distribución de Calificaciones por Asignatura",
+    x = "Asignatura",
+    y = "Calificación"
+  ) 
+```
+
+##10
+```{r}
+
+  ggplot(datos_long, aes(x = Asignatura, y = Nota, fill = Sex)) +
+  geom_boxplot() +
+  labs(
+    title = "Distribución de Calificaciones por Asignatura y Sexo",
+    x = "Asignatura",
+    y = "Calificación"
+  ) 
+```
+
+##11
+```{r, fig.width=10, fig.height=5}
+
+datos %>% 
+
+  drop_na(ALG, ANM, FP, DCS, MD) %>% 
+  
+  pivot_longer(cols = c(ALG, ANM, FP, DCS, MD), names_to = "Asignatura", values_to = "Nota") %>% 
+  
+  ggplot(aes(x = Id, y = Nota, color = Asignatura, group = Asignatura)) +
+  
+  geom_line() +
+  geom_point() +
+  
+  labs(
+    title = "Calificaciones de Alumnos con Registro Completo",
+    x = "Usuario del Alumno (Id)",
+    y = "Calificación Numérica"
+  ) +
+  theme(axis.text.x = element_text(angle = 90))
+
+
+```
+
+##12
+```{r}
+
+print("VALORES EN LA VARIABLE SEX:")
+table(datos$Sex, useNA = "always")
+
+print("RESUMEN DE LAS ASIGNATURAS DE 2026:")
+summary(datos %>% select(ALG, ANM, FP, DCS, MD))
+
+
+```
+
+##13/PREGUNTAS
+```{r}
+
+# 1.¿Qué edad, expresada en años (con decimales) tiene el alumno más joven a fecha 01/02/2026.
+
+datos <- datos %>%
+  rename(Fecha_Nac = 1) %>%
+  mutate(Fecha_Correcta = dmy(Fecha_Nac),
+         Edad_Decimal = time_length(interval(Fecha_Correcta, as.Date("2026-02-01")), "years")
+  )
+
+alumno_mas_joven <- datos %>%
+  filter(!is.na(Edad_Decimal)) %>%
+  arrange(Edad_Decimal) %>%        
+  select(Id, Fecha_Nac, Edad_Decimal) %>% 
+  head(1)
+
+alumno_mas_joven
+
+#El alumno más joven es "gipicar"
+
+# 2.Cuántos alumnos simultanean trabajo y estudios.
+
+alumnos_trabajadores <- datos %>% 
+  filter(Hwork > 0)
+
+total_simultanean <- nrow(alumnos_trabajadores)
+
+total_simultanean
+
+#El número de alumnos que estudian y trabajan son 14.
+
+# 3.Hay más hombres o más mujeres fumadoras.
+
+datos %>% 
+  filter(Smoke == "No") %>% 
+  count(Sex)
+
+#Hay más hombres fumadores (28) que mujeres(23).
+
+# 4. Cuál es el valor medio y la varianza de la variable Wr.Hnd según el sexo.
+
+datos %>%
+  mutate(
+    Wr.Hnd = str_replace(Wr.Hnd, ",", "."),
+    Wr.Hnd = as.numeric(Wr.Hnd)
+  ) %>%
+  
+  group_by(Sex) %>%
+  
+  summarise(
+    Media    = mean(Wr.Hnd, na.rm = TRUE),
+    Varianza = var(Wr.Hnd, na.rm = TRUE)
+  )
+
+#El valor medio para las mujeres es de 18.04 con una varianza de 3.72 y para los hombres la media es de 19.99 con una varianza de 1.73.
+
+# 5. Determina si existe relación entre el sexo y la mano con la que se escribe  (NW.Hnd)
+
+tabla_frecuencias <- table(datos$Sex, datos$NW.Hnd)
+print("TABLA DE FRECUENCIAS:")
+print(tabla_frecuencias)
+
+test_relacion <- chisq.test(tabla_frecuencias)
+test_relacion
+
+#Como 0.2505 es mucho mayor que 0.05, no hay evidencia estadística para decir que el sexo y la mano con la que se escribe estén relacionados.
+
+# 6. Existe una relación lineal entre la altura (Height) y la distancia del extremo del meñique al extremo del pulgar de la mano con la que escribimos (Wr.Hnd)
+
+datos_limpios <- datos %>%
+  mutate(
+    Wr.Hnd = as.numeric(str_replace(Wr.Hnd, ",", ".")),
+    Height = as.numeric(str_replace(Height, ",", "."))
+  )
+
+test_correlacion <- cor.test(datos_limpios$Height, datos_limpios$Wr.Hnd, 
+                             method = "pearson", use = "complete.obs")
+test_correlacion
+
+#El p-value ha salido mucho menor a 0.05 y en la correlación ha salido 0.4310869, esto significa que tienen relación y además es una relación positiva (crecen en la misma dirección).
+
+# 7. El identificador de Hampel detecta algún outlier en la variable altura.
+
+reglahampel <- function(x) {
+  med <- median(x, na.rm = TRUE)
+  m_adm <- mad(x, na.rm = TRUE) # Usamos la función madm que creamos antes
+  return(x < (med - 3*m_adm) | x > (med + 3*m_adm))
+}
+
+datos_hampel <- datos %>%
+  mutate(Height = as.numeric(str_replace(Height, ",", ".")))
+
+datos_hampel <- datos_hampel %>%
+  mutate(Es_Outlier = reglahampel(Height))
+
+outliers_altura <- datos_hampel %>%
+  filter(Es_Outlier == TRUE)
+
+outliers_altura %>% select(Id, Height)
+
+#No se detecta ningún outlier.
+
+#8. Considera la asignatura FP. Si queremos realizar una imputación generalizada usando la media, ¿qué valor deberíamos utilizar ?
+
+#Para realizar una imputación generalizada en la asignatura FP, se debería utilizar el valor de 4.4.Al observar el resumen estadístico de la variable FP para el curso 2026, R calcula automáticamente una media (Mean) de 4.4 con los datos que tiene disponibles en la tabla. Por tanto, según este método, ese es el valor teórico con el que se rellenarían los 43 valores faltantes (NA's).
+
+# 9. Define una nueva variable (PulseCat) a partir del ritmo cardíaco (Pulse), con dos valores PulseH, si Pulse>=65 y PulseL si Pulse<65. ¿Qué valores utilizarías para imputar los valores faltantes de las notas de FP, dependiendo del valor de PulseCat (imputación por casos similares)
+
+datos <- datos %>%
+  mutate(PulseCat = ifelse(Pulse >= 65, "PulseH", "PulseL"))
+
+valores_imputacion <- datos %>%
+  group_by(PulseCat) %>%
+  summarise(Media_FP = mean(FP, na.rm = TRUE))
+
+valores_imputacion
+
+#Para realizar una imputación por casos similares, si el alumno pertenece al grupo PulseH se imputará un valor de 5.10, si el alumno pertenece al grupo PulseL, se imputará un valor de 4.14.
+
+# 10. ¿Qué podemos decir, como científicos de datos, ante esta frase referida a nuestros datos ? "El ritmo cardíaco está ligado con la cantidad de sangre que llega al cerebro, por tanto existirá una relación lineal directa esta esta variable y las calificaciones obtenidas en ALG"
+
+# Como científicos de datos, debemos rechazar esta afirmación.El primer gran error es confundir correlación con causalidad. Aunque el ritmo cardíaco envíe sangre al cerebro, eso no significa que sea la causa de sacar buena nota en Álgebra. La nota de Álgebra puede depender de factores mucho más importantes, como las horas de estudio, la comprensión de la materia, la motivación y el descanso del estudiante. Vincular la nota directamente con las pulsaciones es un fallo científico.El segundo error es asumir una relación lineal directa, es decir, pensar que cuantas más pulsaciones tengamos, más nota sacaremos. Por último, al analizar estadísticamente los datos reales de nuestra clase, se demuestra que el ritmo cardíaco y las notas de Álgebra son variables totalmente independientes que no tienen ninguna relación entre sí. Por lo tanto, la afirmación queda completamente descartada por los propios datos.
+
+
+```
+
+
+
+
+
+
+
